@@ -17,19 +17,21 @@ const icons={
 function icon(k){return '<svg width="17" height="17" viewBox="0 0 24 24" fill="'+(k==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-width="'+(k==='pause'?3:1.75)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>'}
 document.querySelectorAll('[data-icon]').forEach(b=>{if(b.textContent)b.classList.add('label');else b.setAttribute('aria-label',b.title||'Закрыть');b.insertAdjacentHTML('afterbegin',icon(b.dataset.icon))});
 const on=(id,fn)=>$(id).onclick=fn;
-const blank=()=>({format:'FPS-Studio/0.1.1',fps:30,limits:true,cursor:0,keys:{0:initialPose()}});
+const blank=()=>({format:'FPS-Studio/0.1.2',smoothing:100,stopAtKeys:false,fps:30,limits:true,cursor:0,keys:{0:initialPose()}});
 let project=blank(),pose=sample(project.keys,0),undo=[],redo=[],playing=false,anim,noticeTimer,tab=-1,widgets=[],dirty=false;
 function toast(message){
  clearTimeout(noticeTimer);$('toast').textContent=message;$('toast').style.display='block';
  noticeTimer=setTimeout(()=>$('toast').style.display='none',2300)
 }
-function checkpoint(){stop();undo.push(clone(project));if(undo.length>80)undo.shift();redo=[]}
+function pushHistory(){undo.push(clone(project));if(undo.length>80)undo.shift();redo=[]}
+function checkpoint(){stop();pushHistory()}
+function currentPose(){return sample(project.keys,project.cursor,project.smoothing,project.stopAtKeys)}
 function sync(){
- pose=sample(project.keys,project.cursor);$('limits').checked=project.limits;
+ pose=currentPose();$('limits').checked=project.limits;
  properties();render()
 }
 function restore(from,to){
- if(!from.length)return;stop();to.push(project);project=from.pop();dirty=true;sync()
+ if(!from.length)return;editingSmooth=false;stop();to.push(project);project=from.pop();dirty=true;sync()
 }
 on('undo',()=>restore(undo,redo));on('redo',()=>restore(redo,undo));
 function apply(){project.keys[project.cursor]=clone(pose);dirty=true;render()}
@@ -39,7 +41,7 @@ const frame=()=>project.cursor/step();
 const frameText=()=>String(+frame().toFixed(3)).replace('.',',');
 function seek(ticks){
  project.cursor=clamp(Math.round(ticks),0,endTick);
- pose=sample(project.keys,project.cursor);render()
+ pose=currentPose();render()
 }
 function go(t){seek(Math.round(t)*step())}
 function stop(){playing=false;cancelAnimationFrame(anim);$('play').innerHTML=icon('play')}
@@ -55,6 +57,18 @@ function play(){
  }
  anim=requestAnimationFrame(tick)
 }
+// A continuous drag is a single undo action and does not interrupt playback.
+let editingSmooth=false;
+const smoothControl=$('smoothing');
+function updateCurve(field,value){
+ if(project[field]===value)return;
+ if(!editingSmooth)pushHistory();
+ editingSmooth=field==='smoothing';
+ project[field]=value;dirty=true;pose=currentPose();render()
+}
+smoothControl.oninput=()=>updateCurve('smoothing',Number(smoothControl.value));
+smoothControl.onchange=smoothControl.onblur=smoothControl.onpointercancel=()=>{editingSmooth=false};
+$('stopKeys').onchange=()=>{editingSmooth=false;updateCurve('stopAtKeys',$('stopKeys').checked)};
 for(const rate of rates){
  const option=document.createElement('option');
  option.value=String(rate);option.textContent=rate+' FPS';$('rate').append(option)
@@ -98,6 +112,12 @@ function render(){
  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;
  $('counter').textContent=frameText().padStart(2,'0')+' / '+endTick/step();
  $('rate').value=String(project.fps);
+ if(+smoothControl.value!==project.smoothing)smoothControl.value=String(project.smoothing);
+ smoothControl.style.setProperty('--v',project.smoothing+'%');
+ smoothControl.setAttribute('aria-valuetext',project.smoothing+'%');
+ $('smoothValue').textContent=project.smoothing+'%';
+ $('stopKeys').checked=project.stopAtKeys;
+ $('stopKeys').disabled=project.smoothing===0;
  $('seconds').textContent=(project.cursor/ticksPerSecond).toFixed(3).replace('.',',')+' / 2 с';
  $('remove').disabled=!project.cursor||!project.keys[project.cursor];
  $('key').disabled=!!project.keys[project.cursor];

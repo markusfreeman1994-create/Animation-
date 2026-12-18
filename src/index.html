@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FPS Animation Studio · 0.1.1</title>
+<title>FPS Animation Studio · 0.1.2</title>
 <style>/*STYLE*/</style></head>
 <body>
 <header>
@@ -26,7 +26,8 @@
  <aside class="right">
   <div class="heading">Свойства<button id="reset" data-icon="reset" title="Сбросить выбранный сустав"></button></div>
   <div id="props"></div>
-  <div class="footer"><label><input id="limits" type="checkbox" checked>Ограничения суставов</label></div>
+  <div class="footer"><label><input id="limits" type="checkbox" checked>Ограничения суставов</label>
+   <label title="Замедлять движение на каждом ключе, как в версии 0.1.1"><input id="stopKeys" type="checkbox">Тормозить на каждом ключе</label></div>
  </aside>
 </main>
 <footer>
@@ -34,6 +35,9 @@
   <button id="start" data-icon="start" title="В начало"></button><button id="play" data-icon="play" title="Пуск или пауза · Пробел"></button><button id="end" data-icon="end" title="В конец"></button>
   <span id="counter"></span><span class="sep"></span><select id="rate" aria-label="Частота анимации" title="Кадров в секунду"></select>
   <span id="seconds" class="rate"></span>
+  <label class="smoothing" title="0% — равномерная скорость между позами. 100% — мягкие переходы.">
+   Сглаживание <input id="smoothing" type="range" min="0" max="100" step="1" value="100" aria-label="Сглаживание движений"><span id="smoothValue">100%</span>
+  </label>
   <span class="grow"></span><button id="remove" data-icon="trash" title="Удалить ключ"></button><button id="key" class="tint" data-icon="key">Добавить ключ</button>
  </div>
  <div id="strip"><canvas id="ruler"></canvas></div>
@@ -44,6 +48,7 @@
 <p>В режиме «Кисть» выбери палец справа для настройки фаланг. В FPS камера следует за головой. Разверни второе окно щелчком.</p>
 <p>Выбери кадр на шкале и измени позу. Ключ добавится автоматически. Для паузы в движении поставь копию позы кнопкой «Добавить ключ». Пробел запускает цикл.</p>
 <p>Частота внизу задаёт количество кадров в секунду. Длина цикла остаётся 2 секунды. Если ключ оказался между кадрами, нажми на его ромб. Счётчик покажет дробный номер кадра.</p>
+<p>Ползунок «Сглаживание» меняет движение между позами. При 0% углы меняются равномерно, при 100% переходы плавные. Чтобы двигаться через промежуточные позы без остановок, сними галочку «Тормозить на каждом ключе» справа.</p>
 <p>⌘Z / Ctrl+Z отменяет изменение. ⇧⌘Z / Ctrl+Y повторяет. ⌘S / Ctrl+S сохраняет проект со всеми позами. Для переноса на другой компьютер открой там этот JSON.</p>
-<small>FPS Animation Studio 0.1.1 · Локальный проект</small></dialog>
+<small>FPS Animation Studio 0.1.2 · Локальный проект</small></dialog>
 <script>/*CODE*/</script></body></html>

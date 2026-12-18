@@ -20,7 +20,7 @@ class Element{
 }
 for(let m of html.matchAll(/id="(\w+)"/g))els[m[1]]=new Element();
 const document={getElementById:k=>els[k],querySelectorAll:()=>[],createElement:()=>new Element(),addEventListener:noop};
-const ctx={performance:{now:()=>0},requestAnimationFrame:fn=>{ctx.callback=fn;return 1},document,window:{devicePixelRatio:1},console:{error:e=>{throw e}},ResizeObserver:class{observe(){}},assert,cancelAnimationFrame:noop,clearTimeout:noop,setTimeout:noop};
+const ctx={performance:{now:()=>0},requestAnimationFrame:fn=>{ctx.callback=fn;return 1},document,window:{devicePixelRatio:1},console:{log:console.log,error:e=>{throw e}},ResizeObserver:class{observe(){}},assert,cancelAnimationFrame:noop,clearTimeout:noop,setTimeout:noop};
 vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+`
 assert.equal(selected,'Rhand');
 assert.equal(handles.length,15);
@@ -60,5 +60,25 @@ for(const fps of rates){
 setRate(60);play();callback(500);setRate(30);assert.equal(playing,true);
 assert.equal(frame(),15);stop();
 setRate(60);go(61);assert.equal(pose.R1[0],42);
+assert.equal(project.smoothing,100);
+assert.equal(project.stopAtKeys,false);
+go(15);
+const snapshots=undo.length;
+const original=pose.L1[1];
+function smoothInput(n){$('smoothing').value=String(n);$('smoothing').oninput()}
+smoothInput(53);smoothInput(0);$('smoothing').onchange();
+assert.equal(undo.length,snapshots+1);
+assert.notEqual(original,pose.L1[1]);
+assert.equal($('stopKeys').disabled,true);
+assert.equal(JSON.stringify(project.keys),preserved);
+$('undo').click();assert.equal(project.smoothing,100);assert.equal(pose.L1[1],original);
+$('redo').click();assert.equal(project.smoothing,0);
+play();smoothInput(70);$('smoothing').onchange();assert.equal(playing,true);
+$('stopKeys').checked=true;$('stopKeys').onchange();callback(200);
+assert.equal(playing,true);stop();
+const restored=validate(JSON.parse(JSON.stringify(project)));
+assert.equal(restored.smoothing,70);assert.equal(restored.stopAtKeys,true);
+assert.equal(JSON.stringify(restored.keys),preserved);
+console.log('OK: live smoothing, single undo, redo, save and reload');
 `,ctx);
 console.log('OK: editor startup, drag, undo/redo, hand pose, FPS, timeline, round trip');

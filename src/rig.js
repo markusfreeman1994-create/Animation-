@@ -87,15 +87,49 @@ const playbackTick=(start,elapsedMs,fps)=>{
  const frame=Math.floor(start/step+Math.max(0,elapsedMs)*fps/1000);
  return frame*step%endTick;
 };
-function sample(keys,t){
- let times=Object.keys(keys).map(Number).sort((a,b)=>a-b);
- let a=times.filter(n=>n<=t).pop()??times[0], b=times.find(n=>n>=t)??a;
- const u=(t-a)/(b-a||1),h=u*u*(3-2*u),p=clone(keys[a]);
- for(const k in p)p[k]=p[k].map((x,i)=>x+(keys[b][k][i]-x)*h);return p;
+// Weighted harmonic mean of neighbouring slopes (monotone cubic Hermite).
+// A hold or direction change gets a horizontal tangent; uneven key spacing
+// is measured in project ticks rather than rendered frames.
+function tangent(left,right,h0,h1){
+ if(left*right<=0)return 0;
+ const w0=2*h1+h0,w1=h1+2*h0;
+ return (w0+w1)/(w0/left+w1/right)
+}
+function sample(keys,t,smoothing=100,stopAtKeys=false){
+ if(Object.hasOwn(keys,t))return clone(keys[t]);
+ const times=Object.keys(keys).map(Number).sort((a,b)=>a-b);
+ const j=times.findIndex(n=>n>t);
+ if(j<=0)return clone(keys[j===0?times[0]:times[times.length-1]]);
+ const a=times[j-1],b=times[j],h=b-a,u=(t-a)/h;
+ const before=times[j-2],after=times[j+1],amount=smoothing/100;
+ const ease=u*u*(3-2*u),start=u*(1-u)*(1-u),end=-u*u*(1-u);
+ const p=clone(keys[a]);
+ for(const k in p)p[k]=p[k].map((x,i)=>{
+  const y=keys[b][k][i];
+  if(x===y)return x;
+  const linear=x+(y-x)*u;
+  if(!amount)return linear;
+  const slope=(y-x)/h;
+  let m0=0,m1=0;
+  if(!stopAtKeys&&before!==undefined){
+   const h0=a-before;
+   m0=tangent((x-keys[before][k][i])/h0,slope,h0,h)
+  }
+  if(!stopAtKeys&&after!==undefined){
+   const h1=after-b;
+   m1=tangent(slope,(keys[after][k][i]-y)/h1,h,h1)
+  }
+  const smooth=x+(y-x)*ease+h*(m0*start+m1*end);
+  return clamp(linear+(smooth-linear)*amount,Math.min(x,y),Math.max(x,y))
+ });
+ return p
 }
 function validate(data){
  const legacy=data.format==='FPS-Studio/0.1';
- if(!legacy&&data.format!=='FPS-Studio/0.1.1')throw Error();
+ const previous=legacy||data.format==='FPS-Studio/0.1.1';
+ if(!previous&&data.format!=='FPS-Studio/0.1.2')throw Error();
+ const smoothing=previous?100:data.smoothing,stopAtKeys=previous?true:data.stopAtKeys;
+ if(!Number.isInteger(smoothing)||smoothing<0||smoothing>100||typeof stopAtKeys!=='boolean')throw Error();
  const fps=legacy?30:data.fps,scale=legacy?stepFor(30):1;
  const position=legacy?data.frame:data.cursor;
  if(!rates.includes(fps)||!Number.isInteger(position)||position<0||position*scale>endTick||
@@ -107,5 +141,5 @@ function validate(data){
   for(const k in ref)if(!Array.isArray(p[k])||p[k].length!==3||p[k].some((x,i)=>{let [a,b]=range(k,i,data.limits);return !Number.isFinite(x)||x<a||x>b}))throw Error();
   keys[t*scale]=p;
  }
- return {format:'FPS-Studio/0.1.1',fps,cursor:position*scale,keys,limits:data.limits};
+ return {format:'FPS-Studio/0.1.2',smoothing,stopAtKeys,fps,cursor:position*scale,keys,limits:data.limits};
 }

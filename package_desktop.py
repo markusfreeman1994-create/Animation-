@@ -10,7 +10,7 @@ name='FPS-Animation-Studio'
 html=(root/(name+'.html')).read_bytes()
 out=root/'dist'
 out.mkdir(exist_ok=True)
-with ZipFile(out/(name+'-0.1.1.zip'),'w',compression=ZIP_DEFLATED) as z:
+with ZipFile(out/(name+'-0.1.2.zip'),'w',compression=ZIP_DEFLATED) as z:
     for folder in ('src','tests','desktop'):
         for f in sorted((root/folder).iterdir()):
             if f.is_file() and not f.name.startswith('.'):
@@ -20,7 +20,7 @@ with ZipFile(out/(name+'-0.1.1.zip'),'w',compression=ZIP_DEFLATED) as z:
     z.writestr(name+'/Windows.cmd',(root/'desktop'/'Windows.cmd').read_text().replace('\n','\r\n'))
     app=name+'/FPS Animation Studio.app/Contents/'
     info={'CFBundleName':'FPS Animation Studio','CFBundleDisplayName':'FPS Animation Studio',
-          'CFBundleIdentifier':'studio.fpsanimation.pose','CFBundleVersion':'2','CFBundleShortVersionString':'0.1.1',
+          'CFBundleIdentifier':'studio.fpsanimation.pose','CFBundleVersion':'3','CFBundleShortVersionString':'0.1.2',
           'CFBundleExecutable':'Start','CFBundlePackageType':'APPL','NSHighResolutionCapable':True}
     z.writestr(app+'Info.plist',plistlib.dumps(info))
     launcher=ZipInfo(app+'MacOS/Start')

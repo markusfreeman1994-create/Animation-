@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FPS Animation Studio · 0.1.1</title>
+<title>FPS Animation Studio · 0.1.2</title>
 <style>*{box-sizing:border-box} :root{color-scheme:dark;--bg:#181b22;--line:#30343f;--f:#e8ebf3;--dim:#989faf;--blue:#7292ff;--active:#293754}
 body{margin:0;background:var(--bg);color:var(--f);font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;user-select:none;-webkit-user-select:none;display:grid;grid-template-rows:60px 1fr 116px;height:100dvh;min-width:800px;min-height:540px}
 header,.brand,.row,.heading,button,.tools,.segment,label,.footer{display:flex;align-items:center}
@@ -55,6 +55,14 @@ dialog .row{justify-content:space-between}h2{font-size:18px;margin:0}svg{flex-sh
 #rate option{background:#202635;color:#e8ebf3}
 #seconds{margin-left:7px;font-variant-numeric:tabular-nums}
 #counter{min-width:88px;text-align:right}
+
+.smoothing{margin-left:clamp(8px,2vw,40px);gap:10px;font-size:12px;color:#cbd3e1}
+.smoothing input[type=range]{width:clamp(85px,10vw,190px);--v:100%}
+#smoothValue{color:#aac0ff;font:12px ui-monospace,monospace;width:34px;text-align:right}
+.footer{flex-direction:column;align-items:flex-start;gap:6px}
+.footer label:has(input:disabled){opacity:.5}
+#guide{max-height:90vh;overflow:auto}
+@media(max-width:970px){#seconds{display:none}.transport{gap:3px}.transport .sep{margin:0 6px}.smoothing{gap:6px;margin-left:10px}#counter{margin-left:2px}}
 </style></head>
 <body>
 <header>
@@ -80,7 +88,8 @@ dialog .row{justify-content:space-between}h2{font-size:18px;margin:0}svg{flex-sh
  <aside class="right">
   <div class="heading">Свойства<button id="reset" data-icon="reset" title="Сбросить выбранный сустав"></button></div>
   <div id="props"></div>
-  <div class="footer"><label><input id="limits" type="checkbox" checked>Ограничения суставов</label></div>
+  <div class="footer"><label><input id="limits" type="checkbox" checked>Ограничения суставов</label>
+   <label title="Замедлять движение на каждом ключе, как в версии 0.1.1"><input id="stopKeys" type="checkbox">Тормозить на каждом ключе</label></div>
  </aside>
 </main>
 <footer>
@@ -88,6 +97,9 @@ dialog .row{justify-content:space-between}h2{font-size:18px;margin:0}svg{flex-sh
   <button id="start" data-icon="start" title="В начало"></button><button id="play" data-icon="play" title="Пуск или пауза · Пробел"></button><button id="end" data-icon="end" title="В конец"></button>
   <span id="counter"></span><span class="sep"></span><select id="rate" aria-label="Частота анимации" title="Кадров в секунду"></select>
   <span id="seconds" class="rate"></span>
+  <label class="smoothing" title="0% — равномерная скорость между позами. 100% — мягкие переходы.">
+   Сглаживание <input id="smoothing" type="range" min="0" max="100" step="1" value="100" aria-label="Сглаживание движений"><span id="smoothValue">100%</span>
+  </label>
   <span class="grow"></span><button id="remove" data-icon="trash" title="Удалить ключ"></button><button id="key" class="tint" data-icon="key">Добавить ключ</button>
  </div>
  <div id="strip"><canvas id="ruler"></canvas></div>
@@ -98,8 +110,9 @@ dialog .row{justify-content:space-between}h2{font-size:18px;margin:0}svg{flex-sh
 <p>В режиме «Кисть» выбери палец справа для настройки фаланг. В FPS камера следует за головой. Разверни второе окно щелчком.</p>
 <p>Выбери кадр на шкале и измени позу. Ключ добавится автоматически. Для паузы в движении поставь копию позы кнопкой «Добавить ключ». Пробел запускает цикл.</p>
 <p>Частота внизу задаёт количество кадров в секунду. Длина цикла остаётся 2 секунды. Если ключ оказался между кадрами, нажми на его ромб. Счётчик покажет дробный номер кадра.</p>
+<p>Ползунок «Сглаживание» меняет движение между позами. При 0% углы меняются равномерно, при 100% переходы плавные. Чтобы двигаться через промежуточные позы без остановок, сними галочку «Тормозить на каждом ключе» справа.</p>
 <p>⌘Z / Ctrl+Z отменяет изменение. ⇧⌘Z / Ctrl+Y повторяет. ⌘S / Ctrl+S сохраняет проект со всеми позами. Для переноса на другой компьютер открой там этот JSON.</p>
-<small>FPS Animation Studio 0.1.1 · Локальный проект</small></dialog>
+<small>FPS Animation Studio 0.1.2 · Локальный проект</small></dialog>
 <script>"use strict";
 const D=Math.PI/180, clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const add=(a,b)=>a.map((v,i)=>v+b[i]), sub=(a,b)=>a.map((v,i)=>v-b[i]), mul=(a,s)=>a.map(v=>v*s);
@@ -189,15 +202,49 @@ const playbackTick=(start,elapsedMs,fps)=>{
  const frame=Math.floor(start/step+Math.max(0,elapsedMs)*fps/1000);
  return frame*step%endTick;
 };
-function sample(keys,t){
- let times=Object.keys(keys).map(Number).sort((a,b)=>a-b);
- let a=times.filter(n=>n<=t).pop()??times[0], b=times.find(n=>n>=t)??a;
- const u=(t-a)/(b-a||1),h=u*u*(3-2*u),p=clone(keys[a]);
- for(const k in p)p[k]=p[k].map((x,i)=>x+(keys[b][k][i]-x)*h);return p;
+// Weighted harmonic mean of neighbouring slopes (monotone cubic Hermite).
+// A hold or direction change gets a horizontal tangent; uneven key spacing
+// is measured in project ticks rather than rendered frames.
+function tangent(left,right,h0,h1){
+ if(left*right<=0)return 0;
+ const w0=2*h1+h0,w1=h1+2*h0;
+ return (w0+w1)/(w0/left+w1/right)
+}
+function sample(keys,t,smoothing=100,stopAtKeys=false){
+ if(Object.hasOwn(keys,t))return clone(keys[t]);
+ const times=Object.keys(keys).map(Number).sort((a,b)=>a-b);
+ const j=times.findIndex(n=>n>t);
+ if(j<=0)return clone(keys[j===0?times[0]:times[times.length-1]]);
+ const a=times[j-1],b=times[j],h=b-a,u=(t-a)/h;
+ const before=times[j-2],after=times[j+1],amount=smoothing/100;
+ const ease=u*u*(3-2*u),start=u*(1-u)*(1-u),end=-u*u*(1-u);
+ const p=clone(keys[a]);
+ for(const k in p)p[k]=p[k].map((x,i)=>{
+  const y=keys[b][k][i];
+  if(x===y)return x;
+  const linear=x+(y-x)*u;
+  if(!amount)return linear;
+  const slope=(y-x)/h;
+  let m0=0,m1=0;
+  if(!stopAtKeys&&before!==undefined){
+   const h0=a-before;
+   m0=tangent((x-keys[before][k][i])/h0,slope,h0,h)
+  }
+  if(!stopAtKeys&&after!==undefined){
+   const h1=after-b;
+   m1=tangent(slope,(keys[after][k][i]-y)/h1,h,h1)
+  }
+  const smooth=x+(y-x)*ease+h*(m0*start+m1*end);
+  return clamp(linear+(smooth-linear)*amount,Math.min(x,y),Math.max(x,y))
+ });
+ return p
 }
 function validate(data){
  const legacy=data.format==='FPS-Studio/0.1';
- if(!legacy&&data.format!=='FPS-Studio/0.1.1')throw Error();
+ const previous=legacy||data.format==='FPS-Studio/0.1.1';
+ if(!previous&&data.format!=='FPS-Studio/0.1.2')throw Error();
+ const smoothing=previous?100:data.smoothing,stopAtKeys=previous?true:data.stopAtKeys;
+ if(!Number.isInteger(smoothing)||smoothing<0||smoothing>100||typeof stopAtKeys!=='boolean')throw Error();
  const fps=legacy?30:data.fps,scale=legacy?stepFor(30):1;
  const position=legacy?data.frame:data.cursor;
  if(!rates.includes(fps)||!Number.isInteger(position)||position<0||position*scale>endTick||
@@ -209,7 +256,7 @@ function validate(data){
   for(const k in ref)if(!Array.isArray(p[k])||p[k].length!==3||p[k].some((x,i)=>{let [a,b]=range(k,i,data.limits);return !Number.isFinite(x)||x<a||x>b}))throw Error();
   keys[t*scale]=p;
  }
- return {format:'FPS-Studio/0.1.1',fps,cursor:position*scale,keys,limits:data.limits};
+ return {format:'FPS-Studio/0.1.2',smoothing,stopAtKeys,fps,cursor:position*scale,keys,limits:data.limits};
 }
 
 "use strict";
@@ -465,19 +512,21 @@ const icons={
 function icon(k){return '<svg width="17" height="17" viewBox="0 0 24 24" fill="'+(k==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-width="'+(k==='pause'?3:1.75)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>'}
 document.querySelectorAll('[data-icon]').forEach(b=>{if(b.textContent)b.classList.add('label');else b.setAttribute('aria-label',b.title||'Закрыть');b.insertAdjacentHTML('afterbegin',icon(b.dataset.icon))});
 const on=(id,fn)=>$(id).onclick=fn;
-const blank=()=>({format:'FPS-Studio/0.1.1',fps:30,limits:true,cursor:0,keys:{0:initialPose()}});
+const blank=()=>({format:'FPS-Studio/0.1.2',smoothing:100,stopAtKeys:false,fps:30,limits:true,cursor:0,keys:{0:initialPose()}});
 let project=blank(),pose=sample(project.keys,0),undo=[],redo=[],playing=false,anim,noticeTimer,tab=-1,widgets=[],dirty=false;
 function toast(message){
  clearTimeout(noticeTimer);$('toast').textContent=message;$('toast').style.display='block';
  noticeTimer=setTimeout(()=>$('toast').style.display='none',2300)
 }
-function checkpoint(){stop();undo.push(clone(project));if(undo.length>80)undo.shift();redo=[]}
+function pushHistory(){undo.push(clone(project));if(undo.length>80)undo.shift();redo=[]}
+function checkpoint(){stop();pushHistory()}
+function currentPose(){return sample(project.keys,project.cursor,project.smoothing,project.stopAtKeys)}
 function sync(){
- pose=sample(project.keys,project.cursor);$('limits').checked=project.limits;
+ pose=currentPose();$('limits').checked=project.limits;
  properties();render()
 }
 function restore(from,to){
- if(!from.length)return;stop();to.push(project);project=from.pop();dirty=true;sync()
+ if(!from.length)return;editingSmooth=false;stop();to.push(project);project=from.pop();dirty=true;sync()
 }
 on('undo',()=>restore(undo,redo));on('redo',()=>restore(redo,undo));
 function apply(){project.keys[project.cursor]=clone(pose);dirty=true;render()}
@@ -487,7 +536,7 @@ const frame=()=>project.cursor/step();
 const frameText=()=>String(+frame().toFixed(3)).replace('.',',');
 function seek(ticks){
  project.cursor=clamp(Math.round(ticks),0,endTick);
- pose=sample(project.keys,project.cursor);render()
+ pose=currentPose();render()
 }
 function go(t){seek(Math.round(t)*step())}
 function stop(){playing=false;cancelAnimationFrame(anim);$('play').innerHTML=icon('play')}
@@ -503,6 +552,18 @@ function play(){
  }
  anim=requestAnimationFrame(tick)
 }
+// A continuous drag is a single undo action and does not interrupt playback.
+let editingSmooth=false;
+const smoothControl=$('smoothing');
+function updateCurve(field,value){
+ if(project[field]===value)return;
+ if(!editingSmooth)pushHistory();
+ editingSmooth=field==='smoothing';
+ project[field]=value;dirty=true;pose=currentPose();render()
+}
+smoothControl.oninput=()=>updateCurve('smoothing',Number(smoothControl.value));
+smoothControl.onchange=smoothControl.onblur=smoothControl.onpointercancel=()=>{editingSmooth=false};
+$('stopKeys').onchange=()=>{editingSmooth=false;updateCurve('stopAtKeys',$('stopKeys').checked)};
 for(const rate of rates){
  const option=document.createElement('option');
  option.value=String(rate);option.textContent=rate+' FPS';$('rate').append(option)
@@ -546,6 +607,12 @@ function render(){
  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;
  $('counter').textContent=frameText().padStart(2,'0')+' / '+endTick/step();
  $('rate').value=String(project.fps);
+ if(+smoothControl.value!==project.smoothing)smoothControl.value=String(project.smoothing);
+ smoothControl.style.setProperty('--v',project.smoothing+'%');
+ smoothControl.setAttribute('aria-valuetext',project.smoothing+'%');
+ $('smoothValue').textContent=project.smoothing+'%';
+ $('stopKeys').checked=project.stopAtKeys;
+ $('stopKeys').disabled=project.smoothing===0;
  $('seconds').textContent=(project.cursor/ticksPerSecond).toFixed(3).replace('.',',')+' / 2 с';
  $('remove').disabled=!project.cursor||!project.keys[project.cursor];
  $('key').disabled=!!project.keys[project.cursor];

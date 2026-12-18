@@ -38,6 +38,33 @@ for(const s of sides){
  let fingers3d=fingers(p,rest[s+'hand'],s);assert.equal(fingers3d.flat().length,15);
  fingers3d.forEach((f,i)=>f.forEach((b,j)=>rest[s+i+j]=b))
 }
+// Exact key timing, holds, direction reversals, compatibility and C1 continuity.
+const angle=x=>({joint:[x,0,0]});
+const curve={0:angle(0),100:angle(20),700:angle(50),1000:angle(50),1320:angle(-10),2200:angle(30)};
+const at=(t,amt=100,brake=false)=>sample(curve,t,amt,brake).joint[0];
+assert.equal(at(25,0),5);
+assert.equal(at(25,100,true),3.125);
+assert.equal(at(25,50),(5+at(25))/2);
+const eps=.0001,dL=(at(100)-at(100-eps))/eps,dR=(at(100+eps)-at(100))/eps;
+assert.ok(dL>0.05&&Math.abs(dL-dR)<.00001);
+assert.ok(at(1320+eps)-at(1320)<1e-8);
+assert.equal(at(2400),30);
+for(const amount of [0,25,75,100]){
+ for(const t in curve)assert.deepEqual(sample(curve,+t,amount),curve[t]);
+ for(let t=0;t<=2200;t++){
+  const v=at(t,amount);
+  if(t<=100)assert.ok(v>=0&&v<=20);
+  else if(t<=700)assert.ok(v>=20&&v<=50);
+  else if(t<=1000)assert.equal(v,50);
+  else if(t<=1320)assert.ok(v>=-10&&v<=50);
+  else assert.ok(v>=-10&&v<=30);
+ }
+}
+assert.equal(upgraded.stopAtKeys,true);
+assert.equal(validate({...upgraded,format:'FPS-Studio/0.1.1'}).smoothing,100);
+for(const smoothing of [-1,101,NaN,null,'60',.5])assert.throws(()=>validate({...upgraded,smoothing}));
+assert.throws(()=>validate({...upgraded,stopAtKeys:1}));
+console.log('OK: continuous slopes, bounds, holds, legacy mode, key fidelity');
 const parts=model();let total=0;
 for(const a of parts){
  assert.ok(rest[a.k]);assert.ok(a.vertices.every(Number.isFinite));
