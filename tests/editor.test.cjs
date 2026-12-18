@@ -1,0 +1,44 @@
+// Logic smoke test with small in-memory DOM and canvas doubles. No external packages.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync(__dirname+'/../FPS-Animation-Studio.html','utf8');
+const els={}, noop=()=>{}, pass=()=>true;
+const gl=new Proxy({getShaderParameter:pass,getProgramParameter:pass,createRadialGradient:()=>({addColorStop:noop})},{get:(t,k)=>t[k]||noop});
+class Element{
+ constructor(){this.style={setProperty:noop};this.children=[];this.classList={toggle:noop,add:noop};this.clientWidth=720;this.clientHeight=580;this.dataset={}}
+ set id(v){els[v]=this}
+ set innerHTML(v){this.children=[];for(let m of v.matchAll(/id="(\w+)"/g))els[m[1]]=new Element()}
+ append(...a){this.children.push(...a)}
+ getContext(){return gl}
+ querySelectorAll(s){return s==='canvas'?[new Element(),new Element(),new Element()]:this.children}
+ setAttribute(){}
+ insertAdjacentHTML(){}
+ scrollIntoView(){}
+ click(){if(!this.disabled)this.onclick()}
+ getBoundingClientRect(){return {left:0,top:0,width:720}}
+ setPointerCapture(){}
+}
+for(let m of html.matchAll(/id="(\w+)"/g))els[m[1]]=new Element();
+const document={getElementById:k=>els[k],querySelectorAll:()=>[],createElement:()=>new Element(),addEventListener:noop};
+const ctx={document,window:{devicePixelRatio:1},console:{error:e=>{throw e}},ResizeObserver:class{observe(){}},assert,cancelAnimationFrame:noop,clearTimeout:noop,setTimeout:noop};
+vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+`
+assert.equal(selected,'Rhand');
+assert.equal(handles.length,15);
+const h=handles.find(b=>b.k==='Rhand');
+area.onpointerdown({clientX:h.x,clientY:h.y,pointerId:1});
+area.onpointermove({clientX:h.x+20,clientY:h.y-12,pointerId:1});area.onpointerup();
+assert.notEqual(pose.Rarm[0],initialPose().Rarm[0]);
+$('undo').click();assert.equal(pose.Rarm[0],initialPose().Rarm[0]);
+$('redo').click();assert.notEqual(pose.Rarm[0],initialPose().Rarm[0]);
+$('wrist').click();assert.equal(mode,'wrist');
+$('bLhand').click();assert.equal(hand,'L');
+go(30);
+$('props').children[1].children[5].children[1].click();
+assert.equal(pose.L1[1],96);
+go(15);assert.ok(pose.L1[1]>23&&pose.L1[1]<96);
+$('fps').click();assert.ok(activeCam.fps);
+$('expand').click();assert.equal(mode,'body');
+validate(JSON.parse(JSON.stringify(project)));
+go(30);$('remove').click();assert.equal(Object.keys(project.keys).length,1);
+$('undo').click();assert.equal(Object.keys(project.keys).length,2);
+`,ctx);
+console.log('OK: editor startup, drag, undo/redo, hand pose, FPS, timeline, round trip');

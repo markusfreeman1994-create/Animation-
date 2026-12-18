@@ -1,0 +1,43 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const src = ['rig','mesh','view'].map(name=>fs.readFileSync(__dirname+'/../src/'+name+'.js','utf8')).join('\n');
+const test = new Function('assert',src+`
+const p=initialPose(),rest=fk(p);
+const doc={format:'FPS-Studio/0.1',limits:true,frame:0,keys:{0:p}};
+assert.deepEqual(validate(clone(doc)),doc);
+for(const k of Object.keys(chains)){
+ const q=clone(p),target=add(rest[k].p,[.02,.08,.04]);
+ solve(q,k,target);
+ const current=fk(q);
+ assert.ok(len(sub(current[k].p,target))<.003,k+' target miss');
+ for(const id in bones)if(bones[id].parent)
+  assert.ok(Math.abs(len(sub(current[id].p,current[bones[id].parent].p))-len(bones[id].v))<1e-8);
+ solve(q,k,[20,20,20]);validate({...doc,keys:{0:q}});
+}
+let q=clone(p);mirrored(q,'R');validate({...doc,keys:{0:q}});
+for(const k of ['hand','foot']){
+ const [x,y,z]=rest['R'+k].p;
+ assert.ok(len(sub(fk(q)['L'+k].p,[-x,y,z]))<1e-7)
+}
+const m=sample({0:p,60:q},30);
+assert.equal(m.Lhand[1],(p.Lhand[1]+q.Lhand[1])/2);
+for(const bad of [{},null,{...doc,keys:{0:{}}},{...doc,frame:-1},{...doc,keys:{0:p,70:p}}])assert.throws(()=>validate(bad));
+for(const s of sides){
+ let fingers3d=fingers(p,rest[s+'hand'],s);assert.equal(fingers3d.flat().length,15);
+ fingers3d.forEach((f,i)=>f.forEach((b,j)=>rest[s+i+j]=b))
+}
+const parts=model();let total=0;
+for(const a of parts){
+ assert.ok(rest[a.k]);assert.ok(a.vertices.every(Number.isFinite));
+ assert.ok(Math.max(...a.indices)<a.vertices.length/6);total+=a.vertices.length/6
+}
+assert.ok(total<65536);
+for(const fps of [false,true]){
+ const c=camera(720,580,fps,rest,false);
+ for(const id of fps?['Lhand','Rhand']:Object.keys(bones)){
+  let [x,y,d]=c.project(rest[id].p);assert.ok(x>0&&x<720&&y>0&&y<580&&d>0,id+' clipped in '+fps+' '+x+','+y)
+ }
+}
+console.log('OK: IK, FK, bounds, mirrors, interpolation, JSON, mesh, camera');
+`);
+test(assert);

@@ -1,0 +1,13 @@
+#!/bin/bash
+set -eu
+base="$(cd "$(dirname "$0")/../Resources" && pwd -P)"
+page="$base/FPS-Animation-Studio.html"
+if [[ -x '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' ]]; then
+    url="file://${page//%/%25}"
+    url="${url// /%20}"
+    url="${url//#/%23}"
+    url="${url//\?/%3F}"
+    exec '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' "--app=$url"
+else
+    exec /usr/bin/open -a Safari "$page"
+fi

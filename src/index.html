@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FPS Animation Studio · 0.1</title>
+<style>/*STYLE*/</style></head>
+<body>
+<header>
+ <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#597aff"/><path d="M7 23L13 10L20 21L25 8" stroke="white" fill="none" stroke-width="2.3"/><g fill="white"><circle cx="7" cy="23" r="2.4"/><circle cx="13" cy="10" r="3"/><circle cx="20" cy="21" r="3"/><circle cx="25" cy="8" r="2.4"/></g></svg>FPS Animation Studio</div>
+ <div class="sep"></div><button id="undo" data-icon="undo" title="Отменить · ⌘Z"></button><button id="redo" data-icon="redo" title="Повторить · ⇧⌘Z"></button>
+ <div class="grow"></div><button id="help" data-icon="help" title="Управление"></button><button id="fresh" data-icon="plus">Новый</button><button id="open" data-icon="folder">Открыть</button><button id="save" class="primary" data-icon="save">Сохранить JSON</button>
+ <input id="file" type="file" accept=".json,application/json" hidden>
+</header>
+<main>
+ <aside class="left">
+  <div class="heading">Скелет<button id="dots" data-icon="eye" title="Показать или скрыть суставы"></button></div>
+  <div id="tree"></div>
+  <section class="preview"><div class="row"><span id="previewName">От первого лица</span><button id="expand" data-icon="expand" title="Поменять виды местами"></button></div>
+   <div id="mini" class="scene"><canvas></canvas><canvas></canvas><canvas></canvas></div>
+  </section>
+ </aside>
+ <section class="middle">
+  <div id="mainView" class="scene"><canvas></canvas><canvas></canvas><canvas></canvas></div>
+  <div class="tools"><div class="segment"><button id="body" data-icon="body">Тело</button><button id="wrist" data-icon="hand">Кисть</button><button id="fps" data-icon="cam">FPS</button></div>
+  <div class="segment"><button id="grid" data-icon="grid" title="Сетка"></button><button id="skeleton" data-icon="rig" title="Линии скелета"></button><button id="focus" data-icon="focus" title="Вернуть камеру · F"></button></div></div>
+  <div class="hint" id="hint"></div><div id="toast" role="status"></div>
+ </section>
+ <aside class="right">
+  <div class="heading">Свойства<button id="reset" data-icon="reset" title="Сбросить выбранный сустав"></button></div>
+  <div id="props"></div>
+  <div class="footer"><label><input id="limits" type="checkbox" checked>Ограничения суставов</label></div>
+ </aside>
+</main>
+<footer>
+ <div class="row transport">
+  <button id="start" data-icon="start" title="В начало"></button><button id="play" data-icon="play" title="Пуск или пауза · Пробел"></button><button id="end" data-icon="end" title="В конец"></button>
+  <span id="counter"></span><span class="sep"></span><span class="rate">30 кадр/с</span>
+  <span class="grow"></span><button id="remove" data-icon="trash" title="Удалить ключ"></button><button id="key" class="tint" data-icon="key">Добавить ключ</button>
+ </div>
+ <div id="strip"><canvas id="ruler"></canvas></div>
+</footer>
+<dialog id="guide"><div class="row"><h2>Управление</h2><button id="closeHelp" data-icon="close"></button></div>
+<p>Выбери сустав на модели или в списке. Тяни за кружок кисти или стопы, чтобы согнуть конечность. Остальные кружки вращают сустав. Настрой точные углы справа.</p>
+<p>Тяни за фон для вращения камеры. Двумя пальцами на трекпаде или колесом меняй масштаб. Для сдвига удерживай Shift. Клавиша F возвращает исходный ракурс.</p>
+<p>В режиме «Кисть» выбери палец справа для настройки фаланг. В FPS камера следует за головой. Разверни второе окно щелчком.</p>
+<p>Выбери кадр на шкале и измени позу. Ключ добавится автоматически. Для паузы в движении поставь копию позы кнопкой «Добавить ключ». Пробел запускает цикл.</p>
+<p>⌘Z / Ctrl+Z отменяет изменение. ⇧⌘Z / Ctrl+Y повторяет. ⌘S / Ctrl+S сохраняет проект со всеми позами. Для переноса на другой компьютер открой там этот JSON.</p>
+<small>FPS Animation Studio 0.1 · Локальный проект</small></dialog>
+<script>/*CODE*/</script></body></html>
