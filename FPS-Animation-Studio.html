@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FPS Animation Studio · 0.1</title>
+<title>FPS Animation Studio · 0.1.1</title>
 <style>*{box-sizing:border-box} :root{color-scheme:dark;--bg:#181b22;--line:#30343f;--f:#e8ebf3;--dim:#989faf;--blue:#7292ff;--active:#293754}
 body{margin:0;background:var(--bg);color:var(--f);font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;user-select:none;-webkit-user-select:none;display:grid;grid-template-rows:60px 1fr 116px;height:100dvh;min-width:800px;min-height:540px}
 header,.brand,.row,.heading,button,.tools,.segment,label,.footer{display:flex;align-items:center}
@@ -49,6 +49,12 @@ dialog{background:#1d222d;color:#dfe6f5;max-width:480px;padding:18px 24px 24px;b
 dialog .row{justify-content:space-between}h2{font-size:18px;margin:0}svg{flex-shrink:0}
 @media(max-height:820px){body{grid-template-rows:53px 1fr 99px}.transport{height:43px}#strip{height:51px}.heading{min-height:40px}#props>section{padding:12px 15px}.group{margin:10px 7px 4px}#tree button{height:26px}.slider{height:30px}.preview{padding:5px 12px 10px}}
 @media(max-width:1060px){.brand{font-size:14px}.tools{left:6px;right:6px;top:8px}.segment button{padding:0 7px}.segment button.label svg{display:none}.hint{font-size:10px}.preview{padding:4px 10px 10px}.slider.long{grid-template-columns:82px 1fr 42px}header{padding:0 10px;gap:2px}}
+
+#rate{background:#242d40;color:#bbcdff;border:1px solid #3c5077;padding:0 6px;font-size:13px;font-weight:550;height:30px}
+#rate:hover{background:#303e58}
+#rate option{background:#202635;color:#e8ebf3}
+#seconds{margin-left:7px;font-variant-numeric:tabular-nums}
+#counter{min-width:88px;text-align:right}
 </style></head>
 <body>
 <header>
@@ -80,7 +86,8 @@ dialog .row{justify-content:space-between}h2{font-size:18px;margin:0}svg{flex-sh
 <footer>
  <div class="row transport">
   <button id="start" data-icon="start" title="В начало"></button><button id="play" data-icon="play" title="Пуск или пауза · Пробел"></button><button id="end" data-icon="end" title="В конец"></button>
-  <span id="counter"></span><span class="sep"></span><span class="rate">30 кадр/с</span>
+  <span id="counter"></span><span class="sep"></span><select id="rate" aria-label="Частота анимации" title="Кадров в секунду"></select>
+  <span id="seconds" class="rate"></span>
   <span class="grow"></span><button id="remove" data-icon="trash" title="Удалить ключ"></button><button id="key" class="tint" data-icon="key">Добавить ключ</button>
  </div>
  <div id="strip"><canvas id="ruler"></canvas></div>
@@ -90,8 +97,9 @@ dialog .row{justify-content:space-between}h2{font-size:18px;margin:0}svg{flex-sh
 <p>Тяни за фон для вращения камеры. Двумя пальцами на трекпаде или колесом меняй масштаб. Для сдвига удерживай Shift. Клавиша F возвращает исходный ракурс.</p>
 <p>В режиме «Кисть» выбери палец справа для настройки фаланг. В FPS камера следует за головой. Разверни второе окно щелчком.</p>
 <p>Выбери кадр на шкале и измени позу. Ключ добавится автоматически. Для паузы в движении поставь копию позы кнопкой «Добавить ключ». Пробел запускает цикл.</p>
+<p>Частота внизу задаёт количество кадров в секунду. Длина цикла остаётся 2 секунды. Если ключ оказался между кадрами, нажми на его ромб. Счётчик покажет дробный номер кадра.</p>
 <p>⌘Z / Ctrl+Z отменяет изменение. ⇧⌘Z / Ctrl+Y повторяет. ⌘S / Ctrl+S сохраняет проект со всеми позами. Для переноса на другой компьютер открой там этот JSON.</p>
-<small>FPS Animation Studio 0.1 · Локальный проект</small></dialog>
+<small>FPS Animation Studio 0.1.1 · Локальный проект</small></dialog>
 <script>"use strict";
 const D=Math.PI/180, clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const add=(a,b)=>a.map((v,i)=>v+b[i]), sub=(a,b)=>a.map((v,i)=>v-b[i]), mul=(a,s)=>a.map(v=>v*s);
@@ -173,7 +181,14 @@ function mirrored(p,s){
  const t=s==='R'?'L':'R';
  for(const id in p)if(id[0]===s){let [x,y,z]=p[id];p[t+id.slice(1)]=bones[id]?[x,-y,-z]:[x,y,z]}
 }
-const last=60;
+// Integer ticks preserve key times, including keys between frames at a new rate.
+const rates=[12,15,24,25,30,48,50,60,120], ticksPerSecond=1200, endTick=2*ticksPerSecond;
+const stepFor=fps=>ticksPerSecond/fps;
+const playbackTick=(start,elapsedMs,fps)=>{
+ const step=stepFor(fps);
+ const frame=Math.floor(start/step+Math.max(0,elapsedMs)*fps/1000);
+ return frame*step%endTick;
+};
 function sample(keys,t){
  let times=Object.keys(keys).map(Number).sort((a,b)=>a-b);
  let a=times.filter(n=>n<=t).pop()??times[0], b=times.find(n=>n>=t)??a;
@@ -181,13 +196,20 @@ function sample(keys,t){
  for(const k in p)p[k]=p[k].map((x,i)=>x+(keys[b][k][i]-x)*h);return p;
 }
 function validate(data){
- if(data.format!=='FPS-Studio/0.1'||!Number.isInteger(data.frame)||data.frame<0||data.frame>last||typeof data.limits!=='boolean'||!data.keys||!Object.hasOwn(data.keys,0)||Array.isArray(data.keys))throw Error();
- const ref=initialPose();
+ const legacy=data.format==='FPS-Studio/0.1';
+ if(!legacy&&data.format!=='FPS-Studio/0.1.1')throw Error();
+ const fps=legacy?30:data.fps,scale=legacy?stepFor(30):1;
+ const position=legacy?data.frame:data.cursor;
+ if(!rates.includes(fps)||!Number.isInteger(position)||position<0||position*scale>endTick||
+    typeof data.limits!=='boolean'||!data.keys||typeof data.keys!=='object'||
+    !Object.hasOwn(data.keys,0)||Array.isArray(data.keys))throw Error();
+ const ref=initialPose(),keys={};
  for(const [t,p] of Object.entries(data.keys)){
-  if(!/^(0|[1-9]\d?)$/.test(t)||+t>last||!p||Object.keys(p).length!==Object.keys(ref).length)throw Error();
+  if(!/^(0|[1-9]\d{0,3})$/.test(t)||+t*scale>endTick||!p||Object.keys(p).length!==Object.keys(ref).length)throw Error();
   for(const k in ref)if(!Array.isArray(p[k])||p[k].length!==3||p[k].some((x,i)=>{let [a,b]=range(k,i,data.limits);return !Number.isFinite(x)||x<a||x>b}))throw Error();
+  keys[t*scale]=p;
  }
- return {format:data.format,frame:data.frame,keys:data.keys,limits:data.limits};
+ return {format:'FPS-Studio/0.1.1',fps,cursor:position*scale,keys,limits:data.limits};
 }
 
 "use strict";
@@ -443,7 +465,7 @@ const icons={
 function icon(k){return '<svg width="17" height="17" viewBox="0 0 24 24" fill="'+(k==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-width="'+(k==='pause'?3:1.75)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>'}
 document.querySelectorAll('[data-icon]').forEach(b=>{if(b.textContent)b.classList.add('label');else b.setAttribute('aria-label',b.title||'Закрыть');b.insertAdjacentHTML('afterbegin',icon(b.dataset.icon))});
 const on=(id,fn)=>$(id).onclick=fn;
-const blank=()=>({format:'FPS-Studio/0.1',limits:true,frame:0,keys:{0:initialPose()}});
+const blank=()=>({format:'FPS-Studio/0.1.1',fps:30,limits:true,cursor:0,keys:{0:initialPose()}});
 let project=blank(),pose=sample(project.keys,0),undo=[],redo=[],playing=false,anim,noticeTimer,tab=-1,widgets=[],dirty=false;
 function toast(message){
  clearTimeout(noticeTimer);$('toast').textContent=message;$('toast').style.display='block';
@@ -451,48 +473,82 @@ function toast(message){
 }
 function checkpoint(){stop();undo.push(clone(project));if(undo.length>80)undo.shift();redo=[]}
 function sync(){
- pose=sample(project.keys,project.frame);$('limits').checked=project.limits;
+ pose=sample(project.keys,project.cursor);$('limits').checked=project.limits;
  properties();render()
 }
 function restore(from,to){
  if(!from.length)return;stop();to.push(project);project=from.pop();dirty=true;sync()
 }
 on('undo',()=>restore(undo,redo));on('redo',()=>restore(redo,undo));
-function apply(){project.keys[project.frame]=clone(pose);dirty=true;render()}
+function apply(){project.keys[project.cursor]=clone(pose);dirty=true;render()}
 function change(fn){checkpoint();fn();apply()}
-function go(t){project.frame=clamp(Math.round(t),0,last);pose=sample(project.keys,project.frame);render()}
+const step=()=>stepFor(project.fps);
+const frame=()=>project.cursor/step();
+const frameText=()=>String(+frame().toFixed(3)).replace('.',',');
+function seek(ticks){
+ project.cursor=clamp(Math.round(ticks),0,endTick);
+ pose=sample(project.keys,project.cursor);render()
+}
+function go(t){seek(Math.round(t)*step())}
 function stop(){playing=false;cancelAnimationFrame(anim);$('play').innerHTML=icon('play')}
 function play(){
  if(playing)return stop();
  playing=true;$('play').innerHTML=icon('pause');
- const base=performance.now()-(project.frame===last?0:project.frame)*1000/30;
- function tick(time){if(!playing)return;const t=Math.floor((time-base)*.03)%(last+1);if(t!==project.frame)go(t);anim=requestAnimationFrame(tick)}
+ const base=performance.now(), start=project.cursor;
+ function tick(time){
+  if(!playing)return;
+  const t=playbackTick(start,time-base,project.fps);
+  if(t!==project.cursor)seek(t);
+  anim=requestAnimationFrame(tick)
+ }
  anim=requestAnimationFrame(tick)
 }
-on('play',play);on('start',()=>{stop();go(0)});on('end',()=>{stop();go(last)});
-on('key',()=>{change(()=>{});toast('Ключ сохранён · кадр '+project.frame)});
-on('remove',()=>{if(project.frame&&project.keys[project.frame]){checkpoint();delete project.keys[project.frame];dirty=true;go(project.frame)}});
+for(const rate of rates){
+ const option=document.createElement('option');
+ option.value=String(rate);option.textContent=rate+' FPS';$('rate').append(option)
+}
+$('rate').onchange=()=>{
+ const fps=Number($('rate').value);$('rate').blur();
+ if(!rates.includes(fps)||fps===project.fps)return;
+ const resume=playing;checkpoint();project.fps=fps;dirty=true;render();
+ if(resume)play()
+};
+on('play',play);on('start',()=>{stop();seek(0)});on('end',()=>{stop();seek(endTick)});
+on('key',()=>{change(()=>{});toast('Ключ сохранён · кадр '+frameText())});
+on('remove',()=>{if(project.cursor&&project.keys[project.cursor]){checkpoint();delete project.keys[project.cursor];dirty=true;seek(project.cursor)}});
 function ruler(){
- const w=$('strip').clientWidth,h=$('strip').clientHeight,g=context($('ruler'),w,h),x=t=>12+t*(w-24)/last;
+ const last=endTick/step();
+ const w=$('strip').clientWidth,h=$('strip').clientHeight,g=context($('ruler'),w,h),x=t=>16+t*(w-32)/last;
+ const major=[1,2,3,4,5,6,8,10,12,15,20,24,25,30,40,50,60].find(n=>last%n===0&&n*(w-32)/last>=42)||last;
  g.font='11px ui-monospace,monospace';g.textAlign='center';
  g.fillStyle='#212631';g.fillRect(0,23,w,h-26);
  for(let t=0;t<=last;t++){
-  if(t%5===0){g.fillStyle='#9ca5b5';g.fillText(t,x(t),11)}
-  line(g,[x(t),t%5?18:15],[x(t),t%5?22:h-3],'#353b49')
+  if(t%major===0){g.fillStyle='#9ca5b5';g.fillText(t,x(t),11)}
+  line(g,[x(t),t%major?18:15],[x(t),t%major?22:h-3],'#353b49')
  }
- for(const t in project.keys){g.save();g.translate(x(t),(h+20)/2);g.rotate(Math.PI/4);g.fillStyle=+t===project.frame?'#dce8ff':'#83a3ff';g.fillRect(-4,-4,8,8);g.restore()}
- const xx=x(project.frame);line(g,[xx,15],[xx,h],'#779aff',2);
+ for(const t in project.keys){g.save();g.translate(x(t/step()),(h+20)/2);g.rotate(Math.PI/4);g.fillStyle=+t===project.cursor?'#dce8ff':'#83a3ff';g.fillRect(-4,-4,8,8);g.restore()}
+ const xx=x(frame());line(g,[xx,15],[xx,h],'#779aff',2);
  g.beginPath();g.moveTo(xx-5,15);g.lineTo(xx+5,15);g.lineTo(xx,23);g.fillStyle='#779aff';g.fill()
 }
-function scrub(e){const r=$('strip').getBoundingClientRect();go((e.clientX-r.left-12)*last/(r.width-24))}
+function scrub(e){
+ const r=$('strip').getBoundingClientRect(),width=r.width-32;
+ const t=(e.clientX-r.left-16)*endTick/width;
+ if(e.clientY-r.top>=23){
+  const nearest=Object.keys(project.keys).map(Number).sort((a,b)=>Math.abs(a-t)-Math.abs(b-t))[0];
+  if(Math.abs(nearest-t)*width/endTick<=5)return seek(nearest)
+ }
+ go(t/step())
+}
 $('strip').onpointerdown=e=>{stop();$('strip').setPointerCapture(e.pointerId);scrub(e)};
 $('strip').onpointermove=e=>{if($('strip').hasPointerCapture(e.pointerId))scrub(e)};
 function render(){
  display(pose);ruler();
  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;
- $('counter').textContent=String(project.frame).padStart(2,'0')+' / '+last;
- $('remove').disabled=!project.frame||!project.keys[project.frame];
- $('key').disabled=!!project.keys[project.frame];
+ $('counter').textContent=frameText().padStart(2,'0')+' / '+endTick/step();
+ $('rate').value=String(project.fps);
+ $('seconds').textContent=(project.cursor/ticksPerSecond).toFixed(3).replace('.',',')+' / 2 с';
+ $('remove').disabled=!project.cursor||!project.keys[project.cursor];
+ $('key').disabled=!!project.keys[project.cursor];
  for(const w of widgets)w()
 }
 function tree(){
@@ -614,15 +670,15 @@ on('open',()=>$('file').click());
 $('file').onchange=async e=>{
  const file=e.target.files[0];e.target.value='';if(!file)return;
  try{if(file.size>2e6)throw Error();const data=validate(JSON.parse(await file.text()));checkpoint();project=data;dirty=false;sync();toast('Проект открыт')}
- catch{toast('Нужен корректный JSON из FPS Animation Studio 0.1')}
+ catch{toast('Нужен корректный JSON из FPS Animation Studio')}
 };
 on('help',()=>$('guide').showModal());on('closeHelp',()=>$('guide').close());
 document.addEventListener('keydown',e=>{
- if($('guide').open||e.target.type==='number')return;
+ if($('guide').open||e.target.type==='number'||e.target===$('rate')&&!(e.metaKey||e.ctrlKey))return;
  const mod=e.ctrlKey||e.metaKey;
  const id=mod?({KeyS:'save',KeyO:'open',KeyZ:e.shiftKey?'redo':'undo',KeyY:'redo'})[e.code]:({KeyF:'focus',Space:'play',KeyK:'key'})[e.code];
  if(id){e.preventDefault();if(!e.repeat)$(id).click()}
- if(e.code==='ArrowRight'||e.code==='ArrowLeft'){if(e.target.type==='range')return;e.preventDefault();stop();go(project.frame+(e.code==='ArrowLeft'?-1:1))}
+ if(e.code==='ArrowRight'||e.code==='ArrowLeft'){if(e.target.type==='range')return;e.preventDefault();stop();go(e.code==='ArrowLeft'?Math.ceil(frame())-1:Math.floor(frame())+1)}
 });
 try{
  setupViews();tree();$('grid').classList.add('on');$('dots').classList.add('on');choose('Rhand');switchView('body');

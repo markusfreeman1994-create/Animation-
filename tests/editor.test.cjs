@@ -13,13 +13,14 @@ class Element{
  setAttribute(){}
  insertAdjacentHTML(){}
  scrollIntoView(){}
+ blur(){}
  click(){if(!this.disabled)this.onclick()}
  getBoundingClientRect(){return {left:0,top:0,width:720}}
  setPointerCapture(){}
 }
 for(let m of html.matchAll(/id="(\w+)"/g))els[m[1]]=new Element();
 const document={getElementById:k=>els[k],querySelectorAll:()=>[],createElement:()=>new Element(),addEventListener:noop};
-const ctx={document,window:{devicePixelRatio:1},console:{error:e=>{throw e}},ResizeObserver:class{observe(){}},assert,cancelAnimationFrame:noop,clearTimeout:noop,setTimeout:noop};
+const ctx={performance:{now:()=>0},requestAnimationFrame:fn=>{ctx.callback=fn;return 1},document,window:{devicePixelRatio:1},console:{error:e=>{throw e}},ResizeObserver:class{observe(){}},assert,cancelAnimationFrame:noop,clearTimeout:noop,setTimeout:noop};
 vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+`
 assert.equal(selected,'Rhand');
 assert.equal(handles.length,15);
@@ -40,5 +41,24 @@ $('expand').click();assert.equal(mode,'body');
 validate(JSON.parse(JSON.stringify(project)));
 go(30);$('remove').click();assert.equal(Object.keys(project.keys).length,1);
 $('undo').click();assert.equal(Object.keys(project.keys).length,2);
+function setRate(value){$('rate').value=String(value);$('rate').onchange()}
+assert.equal(project.fps,30);
+setRate(60);assert.equal(frame(),60);assert.equal(project.cursor,1200);
+go(61);change(()=>pose.R1[0]=42);
+const preserved=JSON.stringify(project.keys);
+setRate(30);assert.equal(frame(),30.5);
+assert.equal(pose.R1[0],42);
+$('undo').click();assert.equal(project.fps,60);
+$('redo').click();assert.equal(project.fps,30);
+for(const fps of rates){
+ setRate(fps);assert.equal(JSON.stringify(project.keys),preserved);
+ assert.equal(validate(JSON.parse(JSON.stringify(project))).fps,fps);
+ $('end').click();assert.equal(frame(),fps*2);
+ $('play').click();callback(1000);assert.equal(frame(),fps);
+ callback(2000);assert.equal(frame(),0);stop()
+}
+setRate(60);play();callback(500);setRate(30);assert.equal(playing,true);
+assert.equal(frame(),15);stop();
+setRate(60);go(61);assert.equal(pose.R1[0],42);
 `,ctx);
 console.log('OK: editor startup, drag, undo/redo, hand pose, FPS, timeline, round trip');

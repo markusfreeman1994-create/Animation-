@@ -46,3 +46,9 @@ dialog{background:#1d222d;color:#dfe6f5;max-width:480px;padding:18px 24px 24px;b
 dialog .row{justify-content:space-between}h2{font-size:18px;margin:0}svg{flex-shrink:0}
 @media(max-height:820px){body{grid-template-rows:53px 1fr 99px}.transport{height:43px}#strip{height:51px}.heading{min-height:40px}#props>section{padding:12px 15px}.group{margin:10px 7px 4px}#tree button{height:26px}.slider{height:30px}.preview{padding:5px 12px 10px}}
 @media(max-width:1060px){.brand{font-size:14px}.tools{left:6px;right:6px;top:8px}.segment button{padding:0 7px}.segment button.label svg{display:none}.hint{font-size:10px}.preview{padding:4px 10px 10px}.slider.long{grid-template-columns:82px 1fr 42px}header{padding:0 10px;gap:2px}}
+
+#rate{background:#242d40;color:#bbcdff;border:1px solid #3c5077;padding:0 6px;font-size:13px;font-weight:550;height:30px}
+#rate:hover{background:#303e58}
+#rate option{background:#202635;color:#e8ebf3}
+#seconds{margin-left:7px;font-variant-numeric:tabular-nums}
+#counter{min-width:88px;text-align:right}

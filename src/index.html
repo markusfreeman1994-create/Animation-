@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FPS Animation Studio · 0.1</title>
+<title>FPS Animation Studio · 0.1.1</title>
 <style>/*STYLE*/</style></head>
 <body>
 <header>
@@ -32,7 +32,8 @@
 <footer>
  <div class="row transport">
   <button id="start" data-icon="start" title="В начало"></button><button id="play" data-icon="play" title="Пуск или пауза · Пробел"></button><button id="end" data-icon="end" title="В конец"></button>
-  <span id="counter"></span><span class="sep"></span><span class="rate">30 кадр/с</span>
+  <span id="counter"></span><span class="sep"></span><select id="rate" aria-label="Частота анимации" title="Кадров в секунду"></select>
+  <span id="seconds" class="rate"></span>
   <span class="grow"></span><button id="remove" data-icon="trash" title="Удалить ключ"></button><button id="key" class="tint" data-icon="key">Добавить ключ</button>
  </div>
  <div id="strip"><canvas id="ruler"></canvas></div>
@@ -42,6 +43,7 @@
 <p>Тяни за фон для вращения камеры. Двумя пальцами на трекпаде или колесом меняй масштаб. Для сдвига удерживай Shift. Клавиша F возвращает исходный ракурс.</p>
 <p>В режиме «Кисть» выбери палец справа для настройки фаланг. В FPS камера следует за головой. Разверни второе окно щелчком.</p>
 <p>Выбери кадр на шкале и измени позу. Ключ добавится автоматически. Для паузы в движении поставь копию позы кнопкой «Добавить ключ». Пробел запускает цикл.</p>
+<p>Частота внизу задаёт количество кадров в секунду. Длина цикла остаётся 2 секунды. Если ключ оказался между кадрами, нажми на его ромб. Счётчик покажет дробный номер кадра.</p>
 <p>⌘Z / Ctrl+Z отменяет изменение. ⇧⌘Z / Ctrl+Y повторяет. ⌘S / Ctrl+S сохраняет проект со всеми позами. Для переноса на другой компьютер открой там этот JSON.</p>
-<small>FPS Animation Studio 0.1 · Локальный проект</small></dialog>
+<small>FPS Animation Studio 0.1.1 · Локальный проект</small></dialog>
 <script>/*CODE*/</script></body></html>

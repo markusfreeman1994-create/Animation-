@@ -4,7 +4,19 @@ const src = ['rig','mesh','view'].map(name=>fs.readFileSync(__dirname+'/../src/'
 const test = new Function('assert',src+`
 const p=initialPose(),rest=fk(p);
 const doc={format:'FPS-Studio/0.1',limits:true,frame:0,keys:{0:p}};
-assert.deepEqual(validate(clone(doc)),doc);
+const upgraded=validate(clone(doc));
+assert.equal(upgraded.fps,30);
+assert.deepEqual(validate(clone(upgraded)),upgraded);
+assert.deepEqual(validate({...doc,frame:30,keys:{0:p,60:p}}).keys[2400],p);
+assert.equal(validate({...doc,frame:30}).cursor,1200);
+for(const fps of rates){
+ assert.equal(playbackTick(0,1000,fps),1200);
+ assert.equal(playbackTick(0,2000,fps),0);
+ assert.equal(playbackTick(0,1999.99,fps),2400-stepFor(fps));
+ assert.equal(playbackTick(1200,500,fps),Math.floor(1.5*fps)*stepFor(fps));
+ assert.equal(validate({...upgraded,fps}).fps,fps);
+}
+for(const bad of [0,null,'30',-30,31,Infinity])assert.throws(()=>validate({...upgraded,fps:bad}));
 for(const k of Object.keys(chains)){
  const q=clone(p),target=add(rest[k].p,[.02,.08,.04]);
  solve(q,k,target);

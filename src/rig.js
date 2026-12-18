@@ -79,7 +79,14 @@ function mirrored(p,s){
  const t=s==='R'?'L':'R';
  for(const id in p)if(id[0]===s){let [x,y,z]=p[id];p[t+id.slice(1)]=bones[id]?[x,-y,-z]:[x,y,z]}
 }
-const last=60;
+// Integer ticks preserve key times, including keys between frames at a new rate.
+const rates=[12,15,24,25,30,48,50,60,120], ticksPerSecond=1200, endTick=2*ticksPerSecond;
+const stepFor=fps=>ticksPerSecond/fps;
+const playbackTick=(start,elapsedMs,fps)=>{
+ const step=stepFor(fps);
+ const frame=Math.floor(start/step+Math.max(0,elapsedMs)*fps/1000);
+ return frame*step%endTick;
+};
 function sample(keys,t){
  let times=Object.keys(keys).map(Number).sort((a,b)=>a-b);
  let a=times.filter(n=>n<=t).pop()??times[0], b=times.find(n=>n>=t)??a;
@@ -87,11 +94,18 @@ function sample(keys,t){
  for(const k in p)p[k]=p[k].map((x,i)=>x+(keys[b][k][i]-x)*h);return p;
 }
 function validate(data){
- if(data.format!=='FPS-Studio/0.1'||!Number.isInteger(data.frame)||data.frame<0||data.frame>last||typeof data.limits!=='boolean'||!data.keys||!Object.hasOwn(data.keys,0)||Array.isArray(data.keys))throw Error();
- const ref=initialPose();
+ const legacy=data.format==='FPS-Studio/0.1';
+ if(!legacy&&data.format!=='FPS-Studio/0.1.1')throw Error();
+ const fps=legacy?30:data.fps,scale=legacy?stepFor(30):1;
+ const position=legacy?data.frame:data.cursor;
+ if(!rates.includes(fps)||!Number.isInteger(position)||position<0||position*scale>endTick||
+    typeof data.limits!=='boolean'||!data.keys||typeof data.keys!=='object'||
+    !Object.hasOwn(data.keys,0)||Array.isArray(data.keys))throw Error();
+ const ref=initialPose(),keys={};
  for(const [t,p] of Object.entries(data.keys)){
-  if(!/^(0|[1-9]\d?)$/.test(t)||+t>last||!p||Object.keys(p).length!==Object.keys(ref).length)throw Error();
+  if(!/^(0|[1-9]\d{0,3})$/.test(t)||+t*scale>endTick||!p||Object.keys(p).length!==Object.keys(ref).length)throw Error();
   for(const k in ref)if(!Array.isArray(p[k])||p[k].length!==3||p[k].some((x,i)=>{let [a,b]=range(k,i,data.limits);return !Number.isFinite(x)||x<a||x>b}))throw Error();
+  keys[t*scale]=p;
  }
- return {format:data.format,frame:data.frame,keys:data.keys,limits:data.limits};
+ return {format:'FPS-Studio/0.1.1',fps,cursor:position*scale,keys,limits:data.limits};
 }
